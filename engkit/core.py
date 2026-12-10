@@ -109,8 +109,10 @@ def run_check(root: Path, argv: list[str], timeout: int, execute: bool) -> dict:
         return {"argv": argv, "status": "UNVERIFIED", "reason": "execution not authorized"}
     try:
         # No shell interpolation. Commands still execute project code: trusted repositories only.
-        with tempfile.TemporaryFile() as out:
-            proc = subprocess.run(argv, cwd=root, stdout=out, stderr=subprocess.STDOUT, timeout=timeout, check=False)
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryDirectory(prefix="engkit-pycache-") as cache:
+            # Prevent Python from reusing stale same-size, same-mtime bytecode.
+            env = {**os.environ, "PYTHONPYCACHEPREFIX": cache, "PYTHONDONTWRITEBYTECODE": "1"}
+            proc = subprocess.run(argv, cwd=root, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=timeout, check=False)
             out.seek(0, os.SEEK_END)
             size = out.tell()
             out.seek(max(0, size - 8000))

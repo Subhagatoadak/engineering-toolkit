@@ -15,5 +15,5 @@ class AdvancedTests(unittest.TestCase):
             (root / "domain/model.py").write_text("from db import access\n")
             (root / "db/access.py").write_text("x=1\n")
             write_json(root / ".engineering/policy.json", {**DEFAULT_POLICY, "architecture_rules": [{"id":"no-db","from":"domain/*","deny":"db/*"}]})
-            self.assertEqual(len(architecture(root)["findings"]), 1)
+            self.assertIn("db/access.py", [f["symbol"] for f in architecture(root)["findings"]])
             self.assertIn("domain/model.py", change_impact(root, ["db/access.py"])["potentially_affected"])
