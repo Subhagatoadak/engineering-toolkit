@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "max_cyclomatic": 10,
+  "max_cognitive_estimate": 15,
+  "max_nesting": 4,
+  "require_plan": true,
+  "checks": [
+    {
+      "id": "lint",
+      "argv": [
+        "ruff",
+        "check",
+        "."
+      ]
+    },
+    {
+      "id": "types",
+      "argv": [
+        "mypy",
+        "src"
+      ]
+    },
+    {
+      "id": "regression",
+      "argv": [
+        "python",
+        "-m",
+        "pytest"
+      ]
+    },
+    {
+      "id": "security",
+      "argv": [
+        "bandit",
+        "-r",
+        "src"
+      ]
+    }
+  ],
+  "timeout_seconds": 120,
+  "hook_enabled": false,
+  "hook_execute": false
+}

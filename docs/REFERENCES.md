@@ -1,0 +1,16 @@
+# Integration references
+- Claude hooks: https://code.claude.com/docs/en/hooks
+- Claude skills: https://code.claude.com/docs/en/skills
+- Claude MCP: https://code.claude.com/docs/en/mcp
+- Codex hooks: https://developers.openai.com/codex/hooks
+- Codex skills: https://developers.openai.com/codex/skills
+- Codex MCP: https://developers.openai.com/codex/mcp
+- Agent Skills: https://agentskills.io/
+- MCP Python SDK: https://github.com/modelcontextprotocol/python-sdk
+- Radon: https://radon.readthedocs.io/
+- Ruff: https://docs.astral.sh/ruff/
+- Lizard: https://github.com/terryyin/lizard
+- Import Linter: https://import-linter.readthedocs.io/
+- Mutmut: https://mutmut.readthedocs.io/
+- Stryker: https://stryker-mutator.io/
+- pyperf: https://pyperf.readthedocs.io/

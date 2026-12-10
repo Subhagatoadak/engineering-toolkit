@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from .core import root_for, write_json, DEFAULT_POLICY, policy
+from .analyze import scan
+from .verify import import_plan, approve, verify, report, history
+
+
+def main():
+    p = argparse.ArgumentParser(prog="engkit")
+    p.add_argument("--root", default=".")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    for name in ("init", "analyze", "baseline", "history", "report"):
+        sub.add_parser(name)
+    for name in ("verify", "gate"):
+        s = sub.add_parser(name)
+        s.add_argument("--execute", action="store_true")
+    plan = sub.add_parser("plan").add_subparsers(dest="action", required=True)
+    plan.add_parser("import").add_argument("file")
+    plan.add_parser("approve")
+    install = sub.add_parser("install")
+    install.add_argument("--agent", choices=["claude", "codex", "both"], default="both")
+    hook = sub.add_parser("hook")
+    hook.add_argument("--event", choices=["stop"], required=True)
+    mcp = sub.add_parser("mcp")
+    mcp.add_argument("--root", dest="mcp_root")
+    a = p.parse_args()
+    root = root_for(a.root)
+    try:
+        if a.cmd == "init":
+            path = root / ".engineering/policy.json"
+            if not path.exists():
+                write_json(path, DEFAULT_POLICY)
+            ignore = root / ".gitignore"
+            old = ignore.read_text() if ignore.exists() else ""
+            if ".engkit/" not in old.splitlines():
+                ignore.write_text(old.rstrip() + "\n.engkit/\n")
+            result = {"root": str(root), "policy": str(path)}
+        elif a.cmd == "analyze":
+            result = scan(root)
+        elif a.cmd == "baseline":
+            result = {"finding_ids": [f["id"] for f in scan(root)["findings"]]}
+            write_json(root / ".engineering/baseline.json", result)
+        elif a.cmd == "plan":
+            result = import_plan(root, a.file) if a.action == "import" else approve(root)
+        elif a.cmd in ("verify", "gate"):
+            result = verify(root, a.execute)
+        elif a.cmd == "report":
+            result = report(root)
+        elif a.cmd == "history":
+            result = history(root)
+        elif a.cmd == "install":
+            from .install import install_agents
+            result = install_agents(root, a.agent)
+        elif a.cmd == "hook":
+            from .hooks import stop
+            return stop(root)
+        elif a.cmd == "mcp":
+            from .server import serve
+            return serve(root_for(a.mcp_root or root))
+        print(json.dumps(result, indent=2))
+        return 1 if a.cmd == "gate" and result["gate"] != "PASS" else 0
+    except (ValueError, OSError, KeyError, TypeError, ImportError) as exc:
+        print("engkit: " + str(exc), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,18 @@
+# Copy to target repository .github/workflows/engineering-gate.yml.
+# Replace TOOLKIT_COMMIT with a reviewed full SHA before enabling.
+name: Engineering gate
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'git+https://github.com/Subhagatoadak/engineering-toolkit.git@TOOLKIT_COMMIT#egg=engineering-assurance-toolkit[analysis]'
+      # Install project dependencies using reviewed project-specific commands.
+      - run: engkit gate --execute

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "description": "Reject invalid authentication tokens",
+      "source_paths": [
+        "src/auth.py"
+      ],
+      "acceptance": [
+        {
+          "id": "negative-token",
+          "argv": [
+            "python",
+            "-m",
+            "pytest",
+            "tests/test_auth.py",
+            "-k",
+            "invalid_token"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "description": "Enforce request limit",
+      "source_paths": [
+        "src/limiter.py"
+      ],
+      "acceptance": [
+        {
+          "id": "rate-limit",
+          "argv": [
+            "python",
+            "-m",
+            "pytest",
+            "tests/test_limiter.py"
+          ]
+        }
+      ]
+    }
+  ]
+}
