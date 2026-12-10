@@ -33,6 +33,8 @@ Use the absolute engkit executable printed by the installer if your agent does n
 - `engkit hook --event stop`: bounded feedback (one automatic continuation per stop cycle), not a security boundary.
 - `engkit mcp --root PATH`: optional stdio server.
 
+Additional engineering commands: `engkit architecture` (configured import restrictions), `engkit impact src/module.py` (reverse dependency reachability), `engkit temporal` (Git co-change history), `engkit remediate` (fresh evidence-based correction tasks). Define architecture rules in policy: `{"architecture_rules":[{"id":"domain-no-db","from":"src/domain/*","deny":"src/db/*"}]}`. Rules match best-effort resolved Python import paths, not runtime calls.
+
 ## Scope and limitations
 Version 0.1: Python-first static analyzer; TypeScript and other languages use external checks configured as argv arrays. Big-O and cognitive values are estimates, not proofs or Sonar-compatible scores. Placeholder detection is heuristic. External analyzers, mutation testing, benchmarks, security and NFR checks run only when explicitly configured and installed. Requirement verification proves only the reviewed acceptance checks, not arbitrary natural-language correctness. A human must review tests, coverage and plan changes. No real agent session has been integration-tested yet. No automatic commits, rollback, network access or unattended code execution. Running --execute executes trusted project code with your permissions. Use isolated disposable CI workers for untrusted PRs. See docs/SECURITY.md and docs/WORKFLOW.md.
 

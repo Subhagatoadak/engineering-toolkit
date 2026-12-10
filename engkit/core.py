@@ -14,6 +14,7 @@ DEFAULT_POLICY = {
     "max_nesting": 4,
     "require_plan": True,
     "checks": [],
+    "architecture_rules": [],
     "timeout_seconds": 120,
     "hook_enabled": False,
     "hook_execute": False,
@@ -94,6 +95,8 @@ def policy(root: Path) -> dict:
     for k in ("max_cyclomatic", "max_cognitive_estimate", "max_nesting", "timeout_seconds"):
         if type(data[k]) is not int or data[k] < 1:
             raise ValueError("Invalid policy: " + k)
+    if not isinstance(data["architecture_rules"], list):
+        raise ValueError("architecture_rules must be a list")
     if not isinstance(data["checks"], list):
         raise ValueError("checks must be a list")
     return data

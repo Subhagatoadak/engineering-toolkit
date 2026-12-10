@@ -12,8 +12,9 @@ def main():
     p = argparse.ArgumentParser(prog="engkit")
     p.add_argument("--root", default=".")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("init", "analyze", "baseline", "history", "report"):
+    for name in ("init", "analyze", "baseline", "history", "report", "architecture", "remediate", "temporal"):
         sub.add_parser(name)
+    sub.add_parser("impact").add_argument("paths", nargs="+")
     for name in ("verify", "gate"):
         s = sub.add_parser(name)
         s.add_argument("--execute", action="store_true")
@@ -51,6 +52,16 @@ def main():
             result = report(root)
         elif a.cmd == "history":
             result = history(root)
+        elif a.cmd in ("architecture", "remediate", "temporal", "impact"):
+            from .advanced import architecture, remediation, temporal_coupling, change_impact
+            if a.cmd == "architecture":
+                result = architecture(root)
+            elif a.cmd == "remediate":
+                result = remediation(root)
+            elif a.cmd == "temporal":
+                result = temporal_coupling(root)
+            else:
+                result = change_impact(root, a.paths)
         elif a.cmd == "install":
             from .install import install_agents
             result = install_agents(root, a.agent)

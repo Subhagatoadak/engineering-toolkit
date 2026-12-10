@@ -89,12 +89,23 @@ def scan(root: Path):
     modules = {name.removesuffix(".py").replace("/", ".").removesuffix(".__init__"): name for name, _ in python_paths}
     for name, path in python_paths:
         try:
-            tree = ast.parse(path.read_bytes(), filename=name)
+            source = path.read_bytes()
+            tree = ast.parse(source, filename=name)
+            compile(tree, name, "exec")
         except (SyntaxError, UnicodeError) as exc:
             finding("syntax", name, "", getattr(exc, "lineno", 0) or 0, str(exc))
             continue
-        imports[name] = sorted({a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} |
-                               {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and n.level == 0})
+        package = name.removesuffix(".py").replace("/", ".").split(".")[:-1]
+        refs = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            prefix = package[:len(package) - node.level + 1] if node.level and node.level <= len(package) else []
+            base = ".".join([*prefix, *([node.module] if node.module else [])])
+            if base:
+                refs.add(base)
+                refs.update(base + "." + a.name for a in node.names)
+        imports[name] = sorted(refs)
         class Walker(ast.NodeVisitor):
             def __init__(self):
                 self.stack = []
@@ -132,5 +143,5 @@ def scan(root: Path):
     for node in edges:
         dfs(node, [])
     for cycle in cycles:
-        finding("import_cycle_candidate", cycle[0], " -> ".join(cycle), 0, "Absolute import cycle")
-    return {"language": "Python", "files_scanned": len(python_paths), "functions": rows, "findings": findings, "imports": imports, "dependency_edges": edges, "cycles": cycles, "limitations": ["Relative/dynamic imports and package resolution are incomplete", "Complexity metrics are approximations", "No automatic proof of semantic correctness or memory complexity"]}
+        finding("import_cycle_candidate", cycle[0], " -> ".join(cycle), 0, "Static import cycle")
+    return {"language": "Python", "files_scanned": len(python_paths), "functions": rows, "findings": findings, "imports": imports, "dependency_edges": edges, "cycles": cycles, "limitations": ["Relative imports are best-effort; dynamic imports and package resolution are incomplete", "Complexity metrics are approximations", "No automatic proof of semantic correctness or memory complexity"]}

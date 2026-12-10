@@ -81,6 +81,8 @@ def verify(root, execute=False):
         errors.append("No implementation plan")
     checks = [dict(id=c["id"], **run_check(root, c["argv"], p["timeout_seconds"], execute)) for c in p["checks"]]
     analysis = scan(root)
+    from .advanced import architecture
+    analysis["findings"].extend(architecture(root, analysis)["findings"])
     after = snapshot(root)
     if before != after:
         errors.append("Repository changed while checks ran; evidence invalid")
