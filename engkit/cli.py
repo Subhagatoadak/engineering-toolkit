@@ -3,7 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from .core import root_for, write_json, DEFAULT_POLICY, policy
+from .core import root_for, write_json, DEFAULT_POLICY, policy, safe_path
+from .analysis_view import summary
 from .analyze import scan
 from .verify import import_plan, approve, verify, report, history
 
@@ -12,8 +13,11 @@ def main():
     p = argparse.ArgumentParser(prog="engkit")
     p.add_argument("--root", default=".")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("init", "analyze", "baseline", "history", "report", "architecture", "remediate", "temporal"):
+    for name in ("init", "baseline", "history", "report", "architecture", "remediate", "temporal"):
         sub.add_parser(name)
+    analysis = sub.add_parser("analyze")
+    analysis.add_argument("--summary", action="store_true")
+    analysis.add_argument("--output", action="store_true", help="Save full JSON to .engkit/analysis.json; print summary")
     sub.add_parser("impact").add_argument("paths", nargs="+")
     for name in ("verify", "gate"):
         s = sub.add_parser(name)
@@ -40,7 +44,12 @@ def main():
                 ignore.write_text(old.rstrip() + "\n.engkit/\n")
             result = {"root": str(root), "policy": str(path)}
         elif a.cmd == "analyze":
-            result = scan(root)
+            full = scan(root)
+            result = summary(full) if a.summary or a.output else full
+            if a.output:
+                destination = safe_path(root, ".engkit/analysis.json")
+                write_json(destination, full)
+                result["full_report_path"] = str(destination)
         elif a.cmd == "baseline":
             result = {"finding_ids": [f["id"] for f in scan(root)["findings"]]}
             write_json(root / ".engineering/baseline.json", result)

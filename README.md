@@ -35,6 +35,22 @@ Use the absolute engkit executable printed by the installer if your agent does n
 
 Additional engineering commands: `engkit architecture` (configured import restrictions), `engkit impact src/module.py` (reverse dependency reachability), `engkit temporal` (Git co-change history), `engkit remediate` (fresh evidence-based correction tasks). Define architecture rules in policy: `{"architecture_rules":[{"id":"domain-no-db","from":"src/domain/*","deny":"src/db/*"}]}`. Rules match best-effort resolved Python import paths, not runtime calls.
 
+## Reliable local installation and large repositories
+
+On macOS, keep the runtime outside iCloud Documents and separate from application environments. For example, from the toolkit checkout run:
+```sh
+python3.12 -m venv "$HOME/.local/share/engkit/venv"
+"$HOME/.local/share/engkit/venv/bin/python" -m pip install '.[mcp,analysis]'
+"$HOME/.local/share/engkit/venv/bin/python" -I -m engkit.cli --help
+```
+Use a regular install, not editable. Substitute a supported installed Python interpreter if needed. In each project rerun the installer with this interpreter to replace the old toolkit Stop hook (unrelated hooks are retained). Register MCP with the same absolute interpreter and arguments `-I -m engkit.cli mcp --root /absolute/project`. Re-register an existing MCP entry only if it points to an outdated runtime. Review hook settings and reload the agent. Python 3.15 is not tested.
+
+```sh
+engkit analyze --summary
+engkit analyze --output
+```
+No artificial source-line cap; all eligible Python files are attempted. The output flag writes full JSON to .engkit/analysis.json and returns totals. Parser, memory and filesystem limits still apply; failed files are reported. MCP analyze_complexity now returns summary and scan_id; get_analysis_page retrieves functions, findings, imports, dependency_edges, cycles, time_complexity or space_complexity with offset and page_size (1–100 records per response). Follow next_offset until null; refresh after edits. Convenience tools also return pages. Pagination does not limit the scan; it avoids overflowing the model context. Other tools may still produce large outputs.
+
 ## Scope and limitations
 Version 0.1: Python-first static analyzer; TypeScript and other languages use external checks configured as argv arrays. Big-O and cognitive values are estimates, not proofs or Sonar-compatible scores. Placeholder detection is heuristic. External analyzers, mutation testing, benchmarks, security and NFR checks run only when explicitly configured and installed. Requirement verification proves only the reviewed acceptance checks, not arbitrary natural-language correctness. A human must review tests, coverage and plan changes. No real agent session has been integration-tested yet. No automatic commits, rollback, network access or unattended code execution. Running --execute executes trusted project code with your permissions. Use isolated disposable CI workers for untrusted PRs. See docs/SECURITY.md and docs/WORKFLOW.md.
 

@@ -82,6 +82,7 @@ def is_placeholder(fn):
 def scan(root: Path):
     p = policy(root)
     rows, findings, imports = [], [], {}
+    incomplete = []
     def finding(rule, path, symbol, line, message):
         findings.append({"id": sha((rule + "|" + path + "|" + symbol).encode())[:16], "rule": rule, "path": path, "symbol": symbol, "line": line, "message": message})
 
@@ -92,8 +93,10 @@ def scan(root: Path):
             source = path.read_bytes()
             tree = ast.parse(source, filename=name)
             compile(tree, name, "exec")
-        except (SyntaxError, UnicodeError) as exc:
-            finding("syntax", name, "", getattr(exc, "lineno", 0) or 0, str(exc))
+        except (SyntaxError, UnicodeError, OSError, RecursionError, ValueError) as exc:
+            incomplete.append(name)
+            rule = "syntax" if isinstance(exc, (SyntaxError, UnicodeError, ValueError)) else "analysis_incomplete"
+            finding(rule, name, "", getattr(exc, "lineno", 0) or 0, str(exc))
             continue
         package = name.removesuffix(".py").replace("/", ".").split(".")[:-1]
         refs = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
@@ -126,7 +129,11 @@ def scan(root: Path):
                 self.generic_visit(node)
                 self.stack.pop()
             visit_AsyncFunctionDef = visit_FunctionDef
-        Walker().visit(tree)
+        try:
+            Walker().visit(tree)
+        except RecursionError as exc:
+            incomplete.append(name)
+            finding("analysis_incomplete", name, "", 0, str(exc))
     edges = {name: sorted({modules[m] for m in values if m in modules and modules[m] != name}) for name, values in imports.items()}
     visiting, visited, cycles = set(), set(), []
     def dfs(node, stack):
@@ -144,4 +151,4 @@ def scan(root: Path):
         dfs(node, [])
     for cycle in cycles:
         finding("import_cycle_candidate", cycle[0], " -> ".join(cycle), 0, "Static import cycle")
-    return {"language": "Python", "files_scanned": len(python_paths), "functions": rows, "findings": findings, "imports": imports, "dependency_edges": edges, "cycles": cycles, "limitations": ["Relative imports are best-effort; dynamic imports and package resolution are incomplete", "Complexity metrics are approximations", "No automatic proof of semantic correctness or memory complexity"]}
+    return {"language": "Python", "files_scanned": len(python_paths), "files_analyzed": len(python_paths) - len(incomplete), "files_incomplete": incomplete, "functions": rows, "findings": findings, "imports": imports, "dependency_edges": edges, "cycles": cycles, "limitations": ["Relative imports are best-effort; dynamic imports and package resolution are incomplete", "Complexity metrics are approximations", "No automatic proof of semantic correctness or memory complexity"]}

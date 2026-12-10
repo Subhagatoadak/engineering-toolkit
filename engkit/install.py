@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import importlib.resources as resources
 import shlex
-import shutil
+import subprocess
+from pathlib import Path
 import sys
 from .core import read_json, write_json
 
@@ -20,9 +21,29 @@ retry; report blockers when progress stalls.
 """
 
 
+def is_managed_hook(command, root):
+    """Recognize only our exact legacy/new stop invocation for this root."""
+    try:
+        args = shlex.split(command)
+    except (ValueError, TypeError):
+        return False
+    suffix = ["--root", str(root), "hook", "--event", "stop"]
+    if args[-5:] != suffix:
+        return False
+    prefix = args[:-5]
+    return ((len(prefix) == 1 and Path(prefix[0]).name == "engkit") or
+            (len(prefix) in (3, 4) and Path(prefix[0]).name.startswith("python") and
+             prefix[1:] in (["-m", "engkit.cli"], ["-I", "-m", "engkit.cli"])))
+
+
 def install_agents(root, agent):
-    exe = shutil.which("engkit")
-    command = shlex.join([exe, "--root", str(root), "hook", "--event", "stop"]) if exe else shlex.join([sys.executable, "-m", "engkit.cli", "--root", str(root), "hook", "--event", "stop"])
+    # Use the current, verified interpreter, not a possibly stale PATH entry.
+    # Isolated mode ignores user PYTHONPATH and cwd-based imports.
+    prefix = [sys.executable, "-I", "-m", "engkit.cli"]
+    probe = subprocess.run(prefix + ["--help"], cwd=root, capture_output=True, text=True, timeout=15)
+    if probe.returncode != 0:
+        raise ValueError("Cannot import engkit from the selected interpreter in isolated mode. Install a regular wheel in a dedicated local venv: " + probe.stderr.strip())
+    command = shlex.join(prefix + ["--root", str(root), "hook", "--event", "stop"])
     installed = []
     targets = []
     if agent in ("claude", "both"):
@@ -48,7 +69,23 @@ def install_agents(root, agent):
         settings = read_json(path) if path.exists() else {}
         stops = settings.setdefault("hooks", {}).setdefault("Stop", [])
         entry = {"hooks": [{"type": "command", "command": command, "timeout": 600}]}
-        if entry not in stops:
+        # Migrate the exact old toolkit hook; retain unrelated handlers.
+        found = False
+        for group in stops:
+            if not isinstance(group, dict):
+                continue
+            handlers = group.get("hooks", [])
+            kept = []
+            for handler in handlers:
+                if isinstance(handler, dict) and handler.get("type") == "command" and is_managed_hook(handler.get("command", ""), root):
+                    if not found:
+                        kept.append({**handler, "command": command})
+                        found = True
+                else:
+                    kept.append(handler)
+            group["hooks"] = kept
+        stops[:] = [g for g in stops if not isinstance(g, dict) or g.get("hooks")]
+        if not found:
             stops.append(entry)
         write_json(path, settings)
         installed.append(hook_file)
